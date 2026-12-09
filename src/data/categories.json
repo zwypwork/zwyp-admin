@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "categories": [
+    { "id": "electronics", "label": "Electronics" },
+    { "id": "phones", "label": "Phones & tablets" },
+    { "id": "gaming", "label": "Gaming" },
+    { "id": "cameras", "label": "Cameras & photo" },
+    { "id": "bikes", "label": "Bikes & cycles" },
+    { "id": "music", "label": "Musical instruments" },
+    { "id": "books", "label": "Books" },
+    { "id": "fashion", "label": "Clothing & shoes" },
+    { "id": "watches", "label": "Watches & accessories" },
+    { "id": "furniture", "label": "Furniture" },
+    { "id": "home", "label": "Home & kitchen" },
+    { "id": "sports", "label": "Sports & fitness" },
+    { "id": "outdoor", "label": "Camping & outdoor" },
+    { "id": "kids", "label": "Kids & toys" },
+    { "id": "tools", "label": "Tools & DIY" },
+    { "id": "art", "label": "Art & craft" },
+    { "id": "collectibles", "label": "Collectibles" },
+    { "id": "plants", "label": "Plants & garden" },
+    { "id": "beauty", "label": "Beauty & care" },
+    { "id": "vehicles", "label": "Vehicle parts" }
+  ]
+}
