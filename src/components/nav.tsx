@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { clsx } from "clsx";
 
-export function Nav({ items }: { items: { href: string; label: string; count?: number }[] }) {
+export function Nav({ items }: { items: { href: string; label: string; count?: number; alert?: boolean }[] }) {
   const pathname = usePathname();
   return (
     <nav className="flex gap-1 overflow-x-auto lg:flex-col" aria-label="Admin">
@@ -21,7 +21,16 @@ export function Nav({ items }: { items: { href: string; label: string; count?: n
             )}
           >
             {item.label}
-            {item.count != null && <span className={clsx("text-xs tabular-nums", on ? "text-white/75" : "text-muted")}>{item.count}</span>}
+            {item.count != null && (
+              <span
+                className={clsx(
+                  "text-xs tabular-nums",
+                  item.alert && !on ? "rounded-md bg-marigold/20 px-1.5 font-bold text-[#92400e]" : on ? "text-white/75" : "text-muted",
+                )}
+              >
+                {item.count}
+              </span>
+            )}
           </Link>
         );
       })}

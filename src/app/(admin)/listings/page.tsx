@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Badge, Card, cell, FilterTabs, PageHeader, SearchBox, Table, Thumb, UserLink } from "@/components/ui";
+import { Badge, Card, cell, FilterTabs, PageHeader, paginate, Pager, SearchBox, Table, Thumb, UserLink } from "@/components/ui";
 import { categoryName, loadAll } from "@/lib/data";
-import { ReleaseButton } from "@/components/release-button";
-import { releaseAllStuck } from "./actions";
+import { ActionButton } from "@/components/action-button";
+import { releaseAllStuck } from "../actions";
 import { formatDate, LISTING_TYPE, placeName, rupees } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Listings" };
 
 const STATUSES = ["active", "reserved", "swapped", "sold", "draft", "paused", "removed"];
 
-export default async function ListingsPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; owner?: string }> }) {
-  const { q = "", status = "all", owner } = await searchParams;
+export default async function ListingsPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; owner?: string; page?: string }> }) {
+  const { q = "", status = "all", owner, page: pageParam } = await searchParams;
   const { listings, members } = await loadAll();
   const photoOf = new Map(members.map((m) => [m.uid, m.photoUrl]));
   const ownerName = owner ? members.find((m) => m.uid === owner)?.displayName : null;
@@ -23,6 +23,7 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
     .filter((l) => status === "all" || (status === "stuck" ? l.stuck : l.status === status))
     .filter((l) => !term || [l.title, l.ownerName, l.id, placeName(l.location), categoryName(l.categoryId)].some((v) => v.toLowerCase().includes(term)));
 
+  const page = paginate(shown, pageParam);
   const hidden: Record<string, string> = {};
   if (status !== "all") hidden.status = status;
   if (owner) hidden.owner = owner;
@@ -49,7 +50,7 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
             <span className="font-semibold">{stuck.length === 1 ? "1 item is" : `${stuck.length} items are`} stuck as reserved.</span>{" "}
             <span className="text-muted">Their deal was cancelled, declined or removed, so they should be back on Browse.</span>
           </p>
-          <ReleaseButton
+          <ActionButton
             action={releaseAllStuck.bind(null, stuck.map((l) => l.id))}
             label={stuck.length === 1 ? "Put it back on Browse" : `Put all ${stuck.length} back on Browse`}
             confirmText="Put these items back on Browse for everyone? Items a live deal still holds are skipped."
@@ -58,7 +59,7 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
       )}
       <Card>
         <Table head={["Item", "Owner", "Type", "Price", "Wants", "Category", "Area", "Status", "Listed"]} empty={shown.length === 0}>
-          {shown.map((l) => (
+          {page.rows.map((l) => (
             <tr key={l.id} className="hover:bg-paper">
               <td className={`${cell} max-w-[260px]`}>
                 <Link href={`/listings/${l.id}`} className="flex items-center gap-3 font-semibold hover:text-violet">
@@ -77,6 +78,7 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
             </tr>
           ))}
         </Table>
+        <Pager base="/listings" params={{ q, owner, status: status === "all" ? undefined : status }} {...page} />
       </Card>
     </>
   );

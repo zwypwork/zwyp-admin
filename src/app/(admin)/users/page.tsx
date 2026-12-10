@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Badge, Card, cell, FilterTabs, PageHeader, SearchBox, Table, UserLink } from "@/components/ui";
+import { Badge, Card, cell, FilterTabs, PageHeader, paginate, Pager, SearchBox, Table, UserLink } from "@/components/ui";
 import { loadAll } from "@/lib/data";
 import { ago, formatDate, placeName, PROVIDER } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Users" };
 
-export default async function UsersPage({ searchParams }: { searchParams: Promise<{ q?: string; setup?: string }> }) {
-  const { q = "", setup = "all" } = await searchParams;
+export default async function UsersPage({ searchParams }: { searchParams: Promise<{ q?: string; setup?: string; page?: string }> }) {
+  const { q = "", setup = "all", page: pageParam } = await searchParams;
   const { members, listings, deals } = await loadAll();
   // eslint-disable-next-line react-hooks/purity
   const now = Date.now();
@@ -33,6 +33,8 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
     (m) => !term || [m.displayName, m.email ?? "", m.uid, placeName(m.location)].some((v) => v.toLowerCase().includes(term)),
   );
 
+  const page = paginate(shown, pageParam);
+
   return (
     <>
       <PageHeader title="Users" detail={`${members.length} accounts. Includes people who signed in but never got a profile.`}>
@@ -51,7 +53,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
       />
       <Card>
         <Table head={["User", "Email", "Signs in with", "Area", "Listings", "Deals", "Setup", "Joined", "Last active"]} empty={shown.length === 0}>
-          {shown.map((m) => {
+          {page.rows.map((m) => {
             const own = listed.get(m.uid);
             return (
               <tr key={m.uid} className="hover:bg-paper">
@@ -81,6 +83,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
             );
           })}
         </Table>
+        <Pager base="/users" params={{ q, setup: setup === "all" ? undefined : setup }} {...page} />
       </Card>
     </>
   );

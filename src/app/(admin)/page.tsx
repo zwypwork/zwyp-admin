@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { findIssues } from "@/lib/issues";
 import { Badge, Card, Stat, Thumb, UserLink } from "@/components/ui";
 import { categoryName, loadAll, OPEN_DEAL } from "@/lib/data";
 import { ago, count, rupees } from "@/lib/format";
@@ -25,7 +26,8 @@ function perDay(dates: (Date | null)[], now: number) {
 }
 
 export default async function OverviewPage() {
-  const { members, listings, deals, ratings, reports } = await loadAll();
+  const data = await loadAll();
+  const { members, listings, deals, ratings, reports } = data;
   // Server component, rendered once per request.
   // eslint-disable-next-line react-hooks/purity
   const now = Date.now();
@@ -39,7 +41,15 @@ export default async function OverviewPage() {
   const completed = deals.filter((d) => d.status === "completed");
   const average = ratings.length ? ratings.reduce((sum, r) => sum + r.stars, 0) / ratings.length : null;
   const openReports = reports.filter((r) => r.status === "open").length;
-  const stuck = listings.filter((l) => l.stuck).length;
+  const issues = findIssues(data, now);
+  const problems = [
+    [issues.stuck.length, "item stuck as reserved", "items stuck as reserved"],
+    [issues.hangingOffers.length, "offer that can't go through", "offers that can't go through"],
+    [issues.blockedSellers.length + issues.ownerGone.length, "listing with no reachable owner", "listings with no reachable owner"],
+    [issues.idleDeals.length, "quiet accepted deal", "quiet accepted deals"],
+  ]
+    .filter(([n]) => (n as number) > 0)
+    .map(([n, one, many]) => [n as number, n === 1 ? (one as string) : (many as string)]) as [number, string][];
   const soldValue = completed.filter((d) => d.kind === "buy").reduce((sum, d) => sum + (d.price ?? 0), 0);
 
   const listingStatus = tally(listings, (l) => l.status);
@@ -70,11 +80,11 @@ export default async function OverviewPage() {
         <Stat label="Open reports" value={count(openReports)} href="/reports" />
       </div>
 
-      {stuck > 0 && (
-        <Link href="/listings?status=stuck" className="flex items-center justify-between gap-3 rounded-xl bg-marigold/12 px-4 py-3 text-sm ring-1 ring-marigold/30 hover:bg-marigold/20">
+      {problems.length > 0 && (
+        <Link href="/issues" className="flex items-center justify-between gap-3 rounded-xl bg-marigold/12 px-4 py-3 text-sm ring-1 ring-marigold/30 hover:bg-marigold/20">
           <span>
-            <span className="font-semibold">{stuck === 1 ? "1 item is" : `${stuck} items are`} stuck as reserved</span>
-            <span className="text-muted"> after their deal ended. They&apos;re hidden from Browse.</span>
+            <span className="font-semibold">Needs a look: </span>
+            <span className="text-ink/80">{problems.map(([n, label]) => `${n} ${label}`).join(", ")}.</span>
           </span>
           <span className="font-semibold text-violet">Review</span>
         </Link>

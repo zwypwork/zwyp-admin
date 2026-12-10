@@ -105,12 +105,27 @@ export function Thumb({ src, size = 40 }: { src?: string | null; size?: number }
 }
 
 /** Links that set one query parameter, for status filters. */
-export function FilterTabs({ base, param, current, options, keep }: { base: string; param: string; current: string; options: { value: string; label: string; count: number }[]; keep?: Record<string, string> }) {
+export function FilterTabs({
+  base,
+  param,
+  current,
+  options,
+  keep,
+  allValue = "all",
+}: {
+  base: string;
+  param: string;
+  current: string;
+  options: { value: string; label: string; count: number }[];
+  keep?: Record<string, string>;
+  /** The option that needs no query parameter (the page's default). */
+  allValue?: string;
+}) {
   return (
     <nav className="flex flex-wrap gap-1.5" aria-label="Filter">
       {options.map((option) => {
         const query = new URLSearchParams(keep);
-        if (option.value !== "all") query.set(param, option.value);
+        if (option.value !== allValue) query.set(param, option.value);
         const href = query.size ? `${base}?${query}` : base;
         const on = current === option.value;
         return (
@@ -184,5 +199,59 @@ export function UserLink({ uid, name, photo }: { uid: string; name: string; phot
       <Avatar name={name} src={photo} size={24} />
       <span className="truncate">{name}</span>
     </Link>
+  );
+}
+
+export const PAGE_SIZE = 25;
+
+/** One page of rows, with the numbers the pager needs. Out-of-range pages clamp. */
+export function paginate<T>(items: T[], pageParam: string | undefined, size = PAGE_SIZE) {
+  const pages = Math.max(1, Math.ceil(items.length / size));
+  const page = Math.min(pages, Math.max(1, Number.parseInt(pageParam ?? "1", 10) || 1));
+  const start = (page - 1) * size;
+  return { rows: items.slice(start, start + size), page, pages, total: items.length, from: items.length ? start + 1 : 0, to: Math.min(start + size, items.length) };
+}
+
+/** Previous and next links under a table, keeping the page's other filters. */
+export function Pager({
+  base,
+  params,
+  page,
+  pages,
+  total,
+  from,
+  to,
+}: {
+  base: string;
+  params: Record<string, string | undefined>;
+  page: number;
+  pages: number;
+  total: number;
+  from: number;
+  to: number;
+}) {
+  if (total === 0) return null;
+  const href = (target: number) => {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) if (value && key !== "page") query.set(key, value);
+    if (target > 1) query.set("page", String(target));
+    return query.size ? `${base}?${query}` : base;
+  };
+  const link = "inline-flex h-9 items-center rounded-lg px-3 text-sm font-semibold ring-1 ring-line";
+  return (
+    <nav aria-label="Pages" className="flex items-center justify-between gap-3 border-t border-line px-4 py-2.5 text-sm text-muted">
+      <span className="tabular-nums">
+        {from}–{to} of {total}
+      </span>
+      {pages > 1 && (
+        <span className="flex items-center gap-2">
+          {page > 1 ? <Link href={href(page - 1)} className={clsx(link, "bg-white text-ink hover:bg-mist")}>Previous</Link> : <span className={clsx(link, "opacity-40")}>Previous</span>}
+          <span className="tabular-nums">
+            Page {page} of {pages}
+          </span>
+          {page < pages ? <Link href={href(page + 1)} className={clsx(link, "bg-white text-ink hover:bg-mist")}>Next</Link> : <span className={clsx(link, "opacity-40")}>Next</span>}
+        </span>
+      )}
+    </nav>
   );
 }

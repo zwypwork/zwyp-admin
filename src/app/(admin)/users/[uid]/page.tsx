@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Avatar, Badge, Card, cell, Field, Stat, Table, Thumb } from "@/components/ui";
+import { ActionButton } from "@/components/action-button";
 import { categoryName, loadAll, loadMemberExtras } from "@/lib/data";
+import { setUserDisabled } from "../../actions";
 import { formatDate, formatDateTime, LISTING_TYPE, placeName, PROVIDER, rupees } from "@/lib/format";
 
 export const metadata: Metadata = { title: "User" };
@@ -32,11 +34,31 @@ export default async function UserPage({ params }: { params: Promise<{ uid: stri
           <h1 className="font-display text-[1.75rem] leading-tight text-ink-violet">{member.displayName}</h1>
           <p className="text-sm text-muted">{member.email ?? "No email"} · {placeName(member.location)}</p>
         </div>
-        <div className="flex gap-2">
-          {member.disabled && <Badge value="disabled" />}
+        <div className="flex flex-wrap items-center gap-2">
+          {member.disabled && <Badge value="disabled" label="Sign-in blocked" />}
           {member.onboarded ? <Badge value="completed" label="Setup done" /> : member.hasProfile ? <Badge value="pending" label="Setup skipped" /> : <Badge value="draft" label="No profile" />}
         </div>
       </div>
+
+      {member.hasAccount && (
+        <div className="flex flex-wrap items-center gap-3">
+          {member.disabled ? (
+            <ActionButton
+              action={setUserDisabled.bind(null, uid, false)}
+              label="Allow sign-in"
+              tone="quiet"
+              confirmText={`Let ${member.displayName} sign in again?`}
+            />
+          ) : (
+            <ActionButton
+              action={setUserDisabled.bind(null, uid, true)}
+              label="Block sign-in"
+              tone="danger"
+              confirmText={`Block ${member.displayName} from signing in? They're signed out within the hour. Their listings stay up; take them down one by one if needed.`}
+            />
+          )}
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <Stat label="Listings" value={own.length} detail={`${own.filter((l) => l.status === "active").length} live`} />

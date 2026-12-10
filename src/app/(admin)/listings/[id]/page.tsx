@@ -3,8 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge, Card, cell, Field, Table, Thumb, UserLink } from "@/components/ui";
 import { categoryName, loadAll } from "@/lib/data";
-import { ReleaseButton } from "@/components/release-button";
-import { releaseListing } from "../actions";
+import { ActionButton } from "@/components/action-button";
+import { releaseListing, removeListing, restoreListing } from "../../actions";
 import { CONDITION, formatDate, formatDateTime, LISTING_TYPE, placeName, rupees } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Listing" };
@@ -40,13 +40,35 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
               {holder ? `Its deal is ${holder.status}, so nothing holds it any more.` : "The deal that reserved it no longer exists."} It&apos;s hidden from Browse.
             </span>
           </p>
-          <ReleaseButton
+          <ActionButton
             action={releaseListing.bind(null, listing.id)}
             label="Put back on Browse"
             confirmText="Put this item back on Browse for everyone?"
           />
         </div>
       )}
+
+      <div className="flex flex-wrap items-center gap-3">
+        {["active", "paused", "draft"].includes(listing.status) && (
+          <ActionButton
+            action={removeListing.bind(null, listing.id)}
+            label="Take down listing"
+            tone="danger"
+            askReason="Take this listing down for everyone? Open offers on it are closed and both people are told. Add a note for the log (optional):"
+          />
+        )}
+        {listing.status === "removed" && (
+          <ActionButton
+            action={restoreListing.bind(null, listing.id)}
+            label="Restore as paused"
+            tone="quiet"
+            confirmText="Bring this listing back as paused? Its owner decides when it goes live."
+          />
+        )}
+        {["reserved", "swapped", "sold"].includes(listing.status) && !listing.stuck && (
+          <p className="text-sm text-muted">It belongs to a deal, so it can&apos;t be taken down until that deal ends.</p>
+        )}
+      </div>
 
       {listing.photos.length > 0 && (
         <div className="flex gap-3 overflow-x-auto pb-1">

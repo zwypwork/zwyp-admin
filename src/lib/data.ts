@@ -58,6 +58,8 @@ export type Deal = {
   requesterId: string;
   people: Record<string, { displayName?: string; photoUrl?: string | null }>;
   listingIds: string[];
+  /** The item the owner asked for instead, when they countered. */
+  counterListingId: string | null;
   note: string | null;
   price: number | null;
   doneBy: string[];
@@ -147,6 +149,7 @@ function toDeal(id: string, d: DocumentData): Deal {
     requesterId: str(d.requesterId),
     people: d.people ?? {},
     listingIds: list(d.listingIds),
+    counterListingId: strOrNull(d.counter?.listing?.id),
     note: strOrNull(d.note),
     price: num(d.price),
     doneBy: list(d.doneBy),
@@ -169,8 +172,8 @@ async function allAuthUsers() {
   return users;
 }
 
-/** Everything the dashboard shows, read once per request. */
-export const loadAll = cache(async () => {
+/** Reads every collection the dashboard shows. */
+async function fetchAll() {
   const firestore = db();
   const [profiles, accounts, listings, deals, ratings, reports, authUsers] = await Promise.all([
     firestore.collection("users").get(),
@@ -259,10 +262,39 @@ export const loadAll = cache(async () => {
         };
       })
       .sort(byNewest),
+    fetchedAt: new Date(),
   };
-});
+}
 
-export type AllData = Awaited<ReturnType<typeof loadAll>>;
+export type AllData = Awaited<ReturnType<typeof fetchAll>>;
+
+/**
+ * How long one read of everything is reused across requests. Admin actions
+ * clear it, and the Refresh button reads again on demand.
+ */
+const FRESH_FOR_MS = 60_000;
+let snapshot: { at: number; data: Promise<AllData> } | null = null;
+
+/** Drops the shared snapshot so the next page view reads fresh data. */
+export function invalidateData() {
+  snapshot = null;
+}
+
+/**
+ * Everything the dashboard shows. One read is shared by every page and every
+ * request for a minute, and requests that arrive together wait on the same read.
+ */
+export const loadAll = cache(async (): Promise<AllData> => {
+  if (!snapshot || Date.now() - snapshot.at > FRESH_FOR_MS) {
+    const data = fetchAll();
+    const entry = { at: Date.now(), data };
+    snapshot = entry;
+    data.catch(() => {
+      if (snapshot === entry) snapshot = null;
+    });
+  }
+  return snapshot.data;
+});
 
 export async function loadMessages(dealId: string): Promise<Message[]> {
   const snap = await db().collection("deals").doc(dealId).collection("messages").orderBy("createdAt", "asc").get();
@@ -288,3 +320,23 @@ export async function loadMemberExtras(uid: string) {
 }
 
 export const OPEN_DEAL = ["pending", "countered", "accepted"];
+
+export type LogEntry = { id: string; action: string; targetType: string; targetId: string; targetLabel: string | null; detail: string | null; by: string; at: Date | null };
+
+/** The newest admin changes, from the audit log. */
+export async function loadActivity(max = 500): Promise<LogEntry[]> {
+  const snap = await db().collection("adminLog").orderBy("at", "desc").limit(max).get();
+  return snap.docs.map((doc) => {
+    const d = doc.data();
+    return {
+      id: doc.id,
+      action: str(d.action),
+      targetType: str(d.targetType),
+      targetId: str(d.targetId),
+      targetLabel: strOrNull(d.targetLabel),
+      detail: strOrNull(d.detail),
+      by: str(d.by, "admin"),
+      at: date(d.at),
+    };
+  });
+}

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Badge, Card, cell, FilterTabs, PageHeader, SearchBox, Table, Thumb, UserLink } from "@/components/ui";
+import { Badge, Card, cell, FilterTabs, PageHeader, paginate, Pager, SearchBox, Table, Thumb, UserLink } from "@/components/ui";
 import { loadAll } from "@/lib/data";
 import { ago, formatDate, rupees } from "@/lib/format";
 
@@ -8,8 +8,8 @@ export const metadata: Metadata = { title: "Deals" };
 
 const STATUSES = ["pending", "countered", "accepted", "completed", "declined", "cancelled", "expired"];
 
-export default async function DealsPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; kind?: string }> }) {
-  const { q = "", status = "all" } = await searchParams;
+export default async function DealsPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; page?: string }> }) {
+  const { q = "", status = "all", page: pageParam } = await searchParams;
   const { deals, members } = await loadAll();
   // eslint-disable-next-line react-hooks/purity
   const now = Date.now();
@@ -28,6 +28,8 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
       return [d.id, d.listing.title ?? "", d.offered?.title ?? "", ...names].some((v) => v.toLowerCase().includes(term));
     });
 
+  const page = paginate(shown, pageParam);
+
   return (
     <>
       <PageHeader title="Deals" detail={`${deals.length} swap offers and buy requests.`}>
@@ -44,7 +46,7 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
       />
       <Card>
         <Table head={["Item", "Kind", "Offered", "Owner", "Asked by", "Status", "Last message", "Started"]} empty={shown.length === 0}>
-          {shown.map((d) => {
+          {page.rows.map((d) => {
             const owner = person(d.ownerId, d);
             const requester = person(d.requesterId, d);
             return (
@@ -66,6 +68,7 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
             );
           })}
         </Table>
+        <Pager base="/deals" params={{ q, status: status === "all" ? undefined : status }} {...page} />
       </Card>
     </>
   );
