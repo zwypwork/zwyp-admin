@@ -39,6 +39,7 @@ export default async function OverviewPage() {
   const completed = deals.filter((d) => d.status === "completed");
   const average = ratings.length ? ratings.reduce((sum, r) => sum + r.stars, 0) / ratings.length : null;
   const openReports = reports.filter((r) => r.status === "open").length;
+  const stuck = listings.filter((l) => l.stuck).length;
   const soldValue = completed.filter((d) => d.kind === "buy").reduce((sum, d) => sum + (d.price ?? 0), 0);
 
   const listingStatus = tally(listings, (l) => l.status);
@@ -68,6 +69,16 @@ export default async function OverviewPage() {
         <Stat label="Ratings" value={count(ratings.length)} detail={average ? `${average.toFixed(1)} average` : undefined} href="/ratings" />
         <Stat label="Open reports" value={count(openReports)} href="/reports" />
       </div>
+
+      {stuck > 0 && (
+        <Link href="/listings?status=stuck" className="flex items-center justify-between gap-3 rounded-xl bg-marigold/12 px-4 py-3 text-sm ring-1 ring-marigold/30 hover:bg-marigold/20">
+          <span>
+            <span className="font-semibold">{stuck === 1 ? "1 item is" : `${stuck} items are`} stuck as reserved</span>
+            <span className="text-muted"> after their deal ended. They&apos;re hidden from Browse.</span>
+          </span>
+          <span className="font-semibold text-violet">Review</span>
+        </Link>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Sign-ups, last 30 days" action={<span className="text-xs text-muted">{signups.reduce((a, b) => a + b, 0)} total</span>}>

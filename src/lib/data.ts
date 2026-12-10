@@ -42,6 +42,8 @@ export type Listing = {
   location: Place;
   status: string;
   dealId: string | null;
+  /** Marked reserved although no accepted or completed deal holds it, so it's wrongly off Browse. */
+  stuck: boolean;
   createdAt: Date | null;
   updatedAt: Date | null;
 };
@@ -125,10 +127,14 @@ function toListing(id: string, d: DocumentData): Listing {
     location: d.location ?? null,
     status: str(d.status, "unknown"),
     dealId: strOrNull(d.dealId),
+    stuck: false,
     createdAt: date(d.createdAt),
     updatedAt: date(d.updatedAt),
   };
 }
+
+/** Deal states that should keep an item off Browse. Same rule as the website. */
+export const HOLDS_ITEMS = ["accepted", "completed"];
 
 function toDeal(id: string, d: DocumentData): Deal {
   return {
@@ -209,10 +215,19 @@ export const loadAll = cache(async () => {
   const byNewest = <T extends { createdAt: Date | null }>(a: T, b: T) =>
     (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0);
 
+  const allDeals = deals.docs.map((doc) => toDeal(doc.id, doc.data()));
+  const dealStatus = new Map(allDeals.map((d) => [d.id, d.status]));
+  const allListings = listings.docs.map((doc) => {
+    const listing = toListing(doc.id, doc.data());
+    const holder = listing.dealId ? dealStatus.get(listing.dealId) : undefined;
+    listing.stuck = listing.status === "reserved" && !(holder && HOLDS_ITEMS.includes(holder));
+    return listing;
+  });
+
   return {
     members: members.sort(byNewest),
-    listings: listings.docs.map((doc) => toListing(doc.id, doc.data())).sort(byNewest),
-    deals: deals.docs.map((doc) => toDeal(doc.id, doc.data())).sort(byNewest),
+    listings: allListings.sort(byNewest),
+    deals: allDeals.sort(byNewest),
     ratings: ratings.docs
       .map((doc): Rating => {
         const d = doc.data();
